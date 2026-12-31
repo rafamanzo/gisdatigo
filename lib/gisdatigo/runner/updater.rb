@@ -17,8 +17,9 @@ module Gisdatigo
 
         outdated_list.each do |gem_name|
           puts "\t#{current_package}/#{outdated_list.count} - Updating #{gem_name}"
+          previous_version = BundlerManager.locked_version(gem_name)
           BundlerManager.update_gem(gem_name, options)
-          commit(gem_name)
+          commit(gem_name, previous_version)
           current_package = current_package + 1
         end
       end
@@ -31,9 +32,13 @@ module Gisdatigo
         outdated_list
       end
 
-      def commit(gem_name)
+      def commit(gem_name, previous_version)
         if @git_manager.has_changes?
           test("ERROR: Failed to update #{gem_name}! Tests were broken!")
+          current_version = BundlerManager.locked_version(gem_name) if previous_version
+          if current_version && current_version != previous_version
+            gem_name = "#{gem_name} (#{previous_version} -> #{current_version})"
+          end
           @git_manager.commit(gem_name)
         end
       end

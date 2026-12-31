@@ -2,6 +2,21 @@ require 'spec_helper'
 
 describe Gisdatigo::BundlerManager do
   describe 'methods' do
+    describe 'locked_version' do
+      it 'reads only the requested gem from the lockfile' do
+        require 'tmpdir'
+        require 'bundler'
+        Dir.mktmpdir do |dir|
+          lock = Pathname.new(dir).join('Gemfile.lock')
+          Bundler.stubs(:default_lockfile).returns(lock)
+          expect(described_class.locked_version('rack')).to be_nil
+          lock.write("GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (1.7.2)\n    rack-test (2.0.0)\n")
+          expect(described_class.locked_version('rack')).to eq('1.7.2')
+          expect(described_class.locked_version('other')).to be_nil
+        end
+      end
+    end
+
     describe 'update_gem' do
       let(:gem_name) { 'gisdatigo' }
       let(:options) { ['--conservative'] }

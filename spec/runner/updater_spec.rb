@@ -29,7 +29,9 @@ describe Gisdatigo::Runner::Updater do
 
       it 'is expected to call the BundlerManager#update, print status and commit' do
         expected_out = "\t1/1 - Updating #{outdated_gem_name}\n"
-        subject.expects(:commit).with(outdated_gem_name)
+        Gisdatigo::BundlerManager.expects(:locked_version).with(outdated_gem_name).returns('1.7.2')
+        Gisdatigo::BundlerManager.expects(:update_gem).with(outdated_gem_name, options)
+        subject.expects(:commit).with(outdated_gem_name, '1.7.2')
         subject.expects(:fetch_outdated_list).returns(outdated_gems_list)
 
         expect { subject.send(:update_gems_with_options, options) }.to output(expected_out).to_stdout
@@ -44,7 +46,25 @@ describe Gisdatigo::Runner::Updater do
         git_manager.expects(:has_changes?).returns(true)
         git_manager.expects(:commit).with(gem_name)
 
-        subject.send(:commit, gem_name)
+        subject.send(:commit, gem_name, nil)
+      end
+
+      it 'includes the actual version change after the tests pass' do
+        git_manager.expects(:has_changes?).returns(true)
+        subject.expects(:test)
+        Gisdatigo::BundlerManager.expects(:locked_version).with(gem_name).returns('1.7.9')
+        git_manager.expects(:commit).with("#{gem_name} (1.7.2 -> 1.7.9)")
+
+        subject.send(:commit, gem_name, '1.7.2')
+      end
+
+      it 'omits the range if only a dependency changed' do
+        git_manager.expects(:has_changes?).returns(true)
+        subject.expects(:test)
+        Gisdatigo::BundlerManager.expects(:locked_version).with(gem_name).returns('1.7.2')
+        git_manager.expects(:commit).with(gem_name)
+
+        subject.send(:commit, gem_name, '1.7.2')
       end
     end
 
